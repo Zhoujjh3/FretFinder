@@ -1,0 +1,40 @@
+export type StringName = 'G' | 'D' | 'A' | 'E';
+
+export interface FretCell {
+  /** Row index into the fretboard grid, 0 = G string ... 3 = E string */
+  row: number;
+  /** Column index = fret number, 0 = open string */
+  col: number;
+  string: StringName;
+  fret: number;
+  pitchClass: number;
+  isNatural: boolean;
+  natural?: string;
+  sharp?: string;
+  flat?: string;
+  display: string;
+}
+
+export type Fretboard = FretCell[][];
+
+export type GameMode = 'mode1' | 'mode2';
+
+export type MarkerState = 'hidden' | 'target' | 'correct' | 'incorrect';
+
+export interface Marker {
+  row: number;
+  col: number;
+  state: MarkerState;
+}
+
+export interface Mode2RoundData {
+  pitchClass: number;
+  label: string;
+  matchingCells: FretCell[];
+}
+
+export type Screen = 'menu' | 'mode1' | 'mode2' | 'summary';
+
+export interface RoundOutcome {
+  correct: boolean;
+}

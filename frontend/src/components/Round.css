@@ -1,0 +1,78 @@
+.round {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 32px 16px;
+  width: 100%;
+  max-width: 980px;
+  margin: 0 auto;
+}
+
+.round__header {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  color: var(--text-muted);
+  font-size: 0.95rem;
+}
+
+.round__prompt {
+  font-size: 1.15rem;
+  margin: 0;
+}
+
+.round__form {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.round__input-pair {
+  display: flex;
+  gap: 12px;
+}
+
+.round__input {
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  padding: 10px 14px;
+  font-size: 1rem;
+  width: 200px;
+}
+
+.round__input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.round__button {
+  background: var(--accent);
+  color: #06201c;
+  border: none;
+  border-radius: 8px;
+  padding: 10px 22px;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.round__button:hover {
+  background: #5eead4;
+}
+
+.round__feedback {
+  margin: 0;
+  font-weight: 600;
+}
+
+.round__feedback--correct {
+  color: var(--correct);
+}
+
+.round__feedback--incorrect {
+  color: var(--incorrect);
+}

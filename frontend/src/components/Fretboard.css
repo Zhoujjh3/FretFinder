@@ -1,0 +1,140 @@
+.fretboard {
+  display: grid;
+  grid-template-rows: 30px repeat(4, 66px);
+  gap: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 14px 16px;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.fretboard__corner {
+  grid-row: 1;
+}
+
+.fretboard__fret-label {
+  grid-row: 1;
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 6px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.fretboard__fret-label--open {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.fretboard__inlay {
+  position: absolute;
+  bottom: -3px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--inlay);
+}
+
+.fretboard__inlay--double {
+  box-shadow: -9px 0 0 var(--inlay);
+}
+
+.fretboard__row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.fretboard__string-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.fretboard__cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  margin: 0;
+  border: none;
+  border-top: none;
+  background:
+    linear-gradient(var(--string-line), var(--string-line)) center / 100% 2px no-repeat,
+    transparent;
+  cursor: default;
+}
+
+.fretboard__cell--fret {
+  border-left: 2px solid var(--fret-wire);
+}
+
+/* the fret cell right after the open string is the nut, drawn heavier */
+.fretboard__cell--open + .fretboard__cell--fret {
+  border-left: 4px solid var(--nut);
+}
+
+.fretboard__cell--interactive {
+  cursor: pointer;
+}
+
+.fretboard__cell--interactive:hover .marker,
+.fretboard__cell--interactive:hover::after {
+  outline: 2px solid var(--accent);
+}
+
+.fretboard__cell--interactive:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.marker {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 600;
+  color: #062b1b;
+  line-height: 1;
+  text-align: center;
+}
+
+.marker--target {
+  background: var(--correct);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+.marker--correct {
+  background: var(--correct);
+  padding: 2px;
+}
+
+.marker--incorrect {
+  background: var(--incorrect);
+  color: #2b0606;
+}
+
+@keyframes pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(34, 197, 94, 0);
+  }
+}
