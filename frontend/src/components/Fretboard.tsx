@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
+import { SINGLE_INLAY_FRETS, DOUBLE_INLAY_FRETS } from '../data/fretboard';
 import type { Fretboard as FretboardData, FretCell, Marker, MarkerState } from '../types';
 import './Fretboard.css';
 
-const SINGLE_INLAY_FRETS = new Set([3, 5, 7, 9, 15]);
-const DOUBLE_INLAY_FRETS = new Set([12]);
+const SINGLE_INLAY_FRET_SET = new Set(SINGLE_INLAY_FRETS);
+const DOUBLE_INLAY_FRET_SET = new Set(DOUBLE_INLAY_FRETS);
 
 interface FretboardProps {
   fretboard: FretboardData;
@@ -11,6 +12,8 @@ interface FretboardProps {
   markers: Marker[];
   interactive?: boolean;
   onCellClick?: (cell: FretCell) => void;
+  /** Whether to show the G/D/A/E labels next to each string. Default true. */
+  showStringLabels?: boolean;
 }
 
 function markerKey(row: number, col: number) {
@@ -28,6 +31,7 @@ export default function Fretboard({
   markers,
   interactive = false,
   onCellClick,
+  showStringLabels = true,
 }: FretboardProps) {
   const markerLookup = useMemo(() => {
     const map = new Map<string, MarkerState>();
@@ -53,8 +57,8 @@ export default function Fretboard({
       {frets.slice(1).map((fret) => (
         <div key={`h-${fret}`} className="fretboard__fret-label">
           {fret}
-          {SINGLE_INLAY_FRETS.has(fret) && <span className="fretboard__inlay" />}
-          {DOUBLE_INLAY_FRETS.has(fret) && (
+          {SINGLE_INLAY_FRET_SET.has(fret) && <span className="fretboard__inlay" />}
+          {DOUBLE_INLAY_FRET_SET.has(fret) && (
             <span className="fretboard__inlay fretboard__inlay--double" />
           )}
         </div>
@@ -63,7 +67,7 @@ export default function Fretboard({
       {/* string rows */}
       {fretboard.map((row, rowIndex) => (
         <div className="fretboard__row" key={`row-${rowIndex}`}>
-          <div className="fretboard__string-label">{row[0].string}</div>
+          <div className="fretboard__string-label">{showStringLabels ? row[0].string : ''}</div>
           {row.map((cell) => {
             const state = markerLookup.get(markerKey(cell.row, cell.col)) ?? 'hidden';
             const isOpen = cell.fret === 0;

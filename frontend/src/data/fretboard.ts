@@ -16,6 +16,11 @@ const OPEN_STRING_PITCH_CLASS: Record<StringName, number> = {
 
 export const DEFAULT_FRET_COUNT = 15;
 
+// The frets that carry position-marker inlays on a real bass neck.
+export const SINGLE_INLAY_FRETS = [3, 5, 7, 9, 15];
+export const DOUBLE_INLAY_FRETS = [12];
+export const MARKED_FRETS = [...SINGLE_INLAY_FRETS, ...DOUBLE_INLAY_FRETS].sort((a, b) => a - b);
+
 /**
  * Builds the full string x fret grid of notes. Frets run 0 (open string)
  * through fretCount inclusive. Every cell is computed as

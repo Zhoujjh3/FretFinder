@@ -19,6 +19,9 @@ export type Fretboard = FretCell[][];
 
 export type GameMode = 'mode1' | 'mode2';
 
+/** 'all' targets every fret; 'markers' restricts to the marker-inlay frets. */
+export type Mode1Variant = 'all' | 'markers';
+
 export type MarkerState = 'hidden' | 'target' | 'correct' | 'incorrect';
 
 export interface Marker {

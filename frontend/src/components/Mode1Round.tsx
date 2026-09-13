@@ -9,6 +9,9 @@ interface Mode1RoundProps {
   fretboard: FretboardData;
   fretCount: number;
   roundCount: number;
+  /** Restricts targeted frets (e.g. to MARKED_FRETS). Omit for all frets. */
+  fretFilter?: number[];
+  showStringLabels: boolean;
   onGameComplete: (score: number, total: number) => void;
 }
 
@@ -18,11 +21,13 @@ export default function Mode1Round({
   fretboard,
   fretCount,
   roundCount,
+  fretFilter,
+  showStringLabels,
   onGameComplete,
 }: Mode1RoundProps) {
   const queue = useMemo(
-    () => buildMode1RoundQueue(fretboard, roundCount),
-    [fretboard, roundCount],
+    () => buildMode1RoundQueue(fretboard, roundCount, fretFilter),
+    [fretboard, roundCount, fretFilter],
   );
 
   const [roundIndex, setRoundIndex] = useState(0);
@@ -81,7 +86,12 @@ export default function Mode1Round({
         What note is marked on the <strong>{cell.string}</strong> string?
       </p>
 
-      <Fretboard fretboard={fretboard} fretCount={fretCount} markers={markers} />
+      <Fretboard
+        fretboard={fretboard}
+        fretCount={fretCount}
+        markers={markers}
+        showStringLabels={showStringLabels}
+      />
 
       <form className="round__form" onSubmit={handleSubmit}>
         {cell.isNatural ? (

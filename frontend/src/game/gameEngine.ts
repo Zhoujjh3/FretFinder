@@ -15,16 +15,22 @@ export function shuffle<T>(items: T[]): T[] {
 
 /**
  * Mode 1 round order: every cell on the board is unique, and there are far
- * more cells (4 x 16 = 64) than rounds in a game, so a single shuffle of
- * all cells - truncated to roundCount - is already a "seen list" that can
- * never repeat within one game.
+ * more cells (4 x 16 = 64, or 4 x 6 = 24 restricted to marker frets) than
+ * rounds in a game, so a single shuffle of all eligible cells - truncated
+ * to roundCount - is already a "seen list" that can never repeat within
+ * one game. `fretFilter`, if given, restricts eligible cells to those
+ * fret numbers (e.g. MARKED_FRETS for the "marker frets only" variant).
  */
 export function buildMode1RoundQueue(
   fretboard: Fretboard,
   roundCount: number = DEFAULT_ROUND_COUNT,
+  fretFilter?: number[],
 ): FretCell[] {
   const allCells = fretboard.flat();
-  return shuffle(allCells).slice(0, roundCount);
+  const eligibleCells = fretFilter
+    ? allCells.filter((cell) => fretFilter.includes(cell.fret))
+    : allCells;
+  return shuffle(eligibleCells).slice(0, Math.min(roundCount, eligibleCells.length));
 }
 
 /**

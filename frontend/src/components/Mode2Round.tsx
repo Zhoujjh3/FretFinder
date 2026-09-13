@@ -8,6 +8,7 @@ interface Mode2RoundProps {
   fretboard: FretboardData;
   fretCount: number;
   roundCount: number;
+  showStringLabels: boolean;
   onGameComplete: (score: number, total: number) => void;
 }
 
@@ -22,6 +23,7 @@ export default function Mode2Round({
   fretboard,
   fretCount,
   roundCount,
+  showStringLabels,
   onGameComplete,
 }: Mode2RoundProps) {
   const pitchClassQueue = useMemo(
@@ -117,6 +119,7 @@ export default function Mode2Round({
         markers={markers}
         interactive
         onCellClick={(cell) => handleCellClick(cell.row, cell.col)}
+        showStringLabels={showStringLabels}
       />
     </div>
   );

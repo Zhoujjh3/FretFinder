@@ -17,12 +17,29 @@
   max-width: 32rem;
 }
 
+.mode-select__toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  margin: 4px 0 20px;
+  cursor: pointer;
+}
+
+.mode-select__toggle input {
+  accent-color: var(--accent);
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
+
 .mode-select__cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: 20px;
   width: 100%;
-  max-width: 640px;
+  max-width: 900px;
 }
 
 .mode-card {
