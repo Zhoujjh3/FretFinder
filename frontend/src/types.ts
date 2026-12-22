@@ -8,6 +8,8 @@ export interface FretCell {
   string: StringName;
   fret: number;
   pitchClass: number;
+  /** Exact pitch including octave, e.g. 28 = E1 (open E string) */
+  midi: number;
   isNatural: boolean;
   natural?: string;
   sharp?: string;

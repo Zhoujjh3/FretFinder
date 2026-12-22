@@ -64,3 +64,12 @@ export function parseNoteInput(raw: string): number | null {
 export function chromaticEntryFor(pitchClass: number): ChromaticEntry {
   return CHROMATIC[((pitchClass % 12) + 12) % 12];
 }
+
+/** Names a MIDI note number with its octave, e.g. 28 -> "E1", 34 -> "A#1 / Bb1" */
+export function midiToLabel(midi: number): string {
+  const octave = Math.floor(midi / 12) - 1;
+  return chromaticEntryFor(midi)
+    .display.split(' / ')
+    .map((name) => `${name}${octave}`)
+    .join(' / ');
+}

@@ -1,0 +1,49 @@
+.bass-input {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: center;
+}
+
+.bass-input__toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.bass-input__toggle input {
+  accent-color: var(--accent);
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
+
+.bass-input__error {
+  max-width: 36rem;
+}
+
+.bass-input__readout {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 24px;
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.bass-input__readout strong {
+  display: inline-block;
+  min-width: 5.5em;
+  color: var(--text);
+  text-align: left;
+}
+
+/* Keeps its space when empty, so the page doesn't jump. */
+.bass-input__feedback {
+  min-height: 1.5em;
+}
