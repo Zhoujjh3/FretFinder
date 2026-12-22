@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import BassInput from './BassInput';
+import type { PlayedNote } from './BassInput';
 import Fretboard from './Fretboard';
 import { buildMode2PitchClassQueue, buildMode2Round } from '../game/gameEngine';
 import type { Fretboard as FretboardData, Marker } from '../types';
@@ -14,6 +17,8 @@ interface Mode2RoundProps {
 
 const ADVANCE_DELAY_MS = 500;
 const INCORRECT_FLASH_MS = 450;
+/** Longer than the click flash, since there's a note name to read. */
+const PLAYED_NOTE_MS = 1500;
 
 function cellKey(row: number, col: number) {
   return `${row}-${col}`;
@@ -34,6 +39,7 @@ export default function Mode2Round({
   const [roundIndex, setRoundIndex] = useState(0);
   const [foundKeys, setFoundKeys] = useState<Set<string>>(new Set());
   const [incorrectKey, setIncorrectKey] = useState<string | null>(null);
+  const [playedNote, setPlayedNote] = useState<PlayedNote | null>(null);
 
   // Running totals across the whole game. Refs avoid stale-closure issues
   // inside the setTimeout callbacks below.
@@ -58,6 +64,13 @@ export default function Mode2Round({
     return () => clearTimeout(timeout);
   }, [incorrectKey]);
 
+  // Clear the note name shown after playing a note on the bass.
+  useEffect(() => {
+    if (!playedNote) return;
+    const timeout = setTimeout(() => setPlayedNote(null), PLAYED_NOTE_MS);
+    return () => clearTimeout(timeout);
+  }, [playedNote]);
+
   // Once every matching cell for this round is found, advance automatically.
   useEffect(() => {
     if (foundKeys.size === 0 || foundKeys.size < roundData.matchingCells.length) return;
@@ -70,6 +83,7 @@ export default function Mode2Round({
       }
       setRoundIndex((i) => i + 1);
       setFoundKeys(new Set());
+      setPlayedNote(null);
     }, ADVANCE_DELAY_MS);
 
     return () => clearTimeout(timeout);
@@ -87,6 +101,36 @@ export default function Mode2Round({
       setIncorrectKey(key);
     }
   }
+
+  /** A played note finds every fret at that exact pitch, octave included. */
+  function handleNotePlayed(midi: number) {
+    const isRoundComplete = foundKeys.size >= roundData.matchingCells.length;
+    if (isRoundComplete) return;
+
+    const samePitchCells = roundData.matchingCells.filter((c) => c.midi === midi);
+    if (samePitchCells.length === 0) {
+      setPlayedNote({ midi, correct: false });
+      return;
+    }
+
+    const newKeys = samePitchCells
+      .map((c) => cellKey(c.row, c.col))
+      .filter((key) => !foundKeys.has(key));
+    if (newKeys.length === 0) return;
+
+    scoreRef.current += newKeys.length;
+    // Render right away, so a click landing now can't score the same fret again.
+    flushSync(() => {
+      setFoundKeys((prev) => new Set([...prev, ...newKeys]));
+      setPlayedNote({ midi, correct: true });
+    });
+  }
+
+  const octavesLeft = new Set(
+    roundData.matchingCells
+      .filter((c) => !foundKeys.has(cellKey(c.row, c.col)))
+      .map((c) => c.midi),
+  ).size;
 
   const markers: Marker[] = roundData.matchingCells.map((c) => {
     const key = cellKey(c.row, c.col);
@@ -120,6 +164,13 @@ export default function Mode2Round({
         interactive
         onCellClick={(cell) => handleCellClick(cell.row, cell.col)}
         showStringLabels={showStringLabels}
+      />
+
+      <BassInput
+        roundIndex={roundIndex}
+        octavesLeft={octavesLeft}
+        playedNote={playedNote}
+        onNotePlayed={handleNotePlayed}
       />
     </div>
   );
