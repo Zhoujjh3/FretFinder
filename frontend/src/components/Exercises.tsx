@@ -7,6 +7,7 @@ import { EXERCISE_GROUPS, exerciseById } from '../exercises/exercises';
 import type { ExerciseId } from '../exercises/exercises';
 import { runReducer, startRun } from '../exercises/exerciseRun';
 import type { ExerciseRun } from '../exercises/exerciseRun';
+import { GLOSSARY } from '../exercises/glossary';
 import { KEY_NAMES } from '../exercises/keys';
 import { markersFor } from '../exercises/markers';
 import { useWalkthrough, WALKTHROUGH_SPEEDS } from '../exercises/useWalkthrough';
@@ -137,6 +138,7 @@ export default function Exercises({ fretboard, fretCount, showStringLabels }: Ex
       <div className="exercises__intro" ref={introRef}>
         <div className="exercises__how-to">
           <h2>{exercise.name}</h2>
+          <p>{exercise.point}</p>
           <p>{exercise.howTo}</p>
         </div>
         <div className="exercises__picker">
@@ -178,6 +180,17 @@ export default function Exercises({ fretboard, fretCount, showStringLabels }: Ex
             </>
           )}
         </div>
+        <details className="exercises__terms">
+          <summary>What the words mean</summary>
+          <dl>
+            {exercise.terms.map((id) => (
+              <div key={id}>
+                <dt>{GLOSSARY[id].term}</dt>
+                <dd>{GLOSSARY[id].meaning}</dd>
+              </div>
+            ))}
+          </dl>
+        </details>
       </div>
 
       <div className="round__header">
