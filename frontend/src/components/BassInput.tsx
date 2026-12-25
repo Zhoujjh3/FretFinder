@@ -11,11 +11,14 @@ export interface PlayedNote {
 }
 
 interface BassInputProps {
-  roundIndex: number;
-  /** Distinct pitches still to be found this round */
-  octavesLeft: number;
+  /** Changes when a new round starts */
+  roundKey: unknown;
+  /** Distinct pitches still to be found this round. Leave out to hide the count. */
+  octavesLeft?: number;
   /** The last played note that found a fret or was wrong, shown briefly */
-  playedNote: PlayedNote | null;
+  playedNote?: PlayedNote | null;
+  /** Ignore the mic, e.g. while the app itself is making sound */
+  paused?: boolean;
   onNotePlayed: (midi: number) => void;
 }
 
@@ -24,20 +27,21 @@ interface BassInputProps {
  * readings itself, so the fretboard doesn't re-render with each one.
  */
 export default function BassInput({
-  roundIndex,
+  roundKey,
   octavesLeft,
   playedNote,
+  paused = false,
   onNotePlayed,
 }: BassInputProps) {
   const { status, error, reading, start, stop, discardPendingPluck } = useNoteInput((pluck) => {
-    if (pluck.type === 'note') onNotePlayed(pluck.midi);
+    if (pluck.type === 'note' && !paused) onNotePlayed(pluck.midi);
   });
 
-  // A pluck from the end of the last round mustn't count in the new one.
+  // A pluck from the last round, or from the app's own sound, mustn't count.
   useEffect(() => {
     discardPendingPluck();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [roundIndex]);
+  }, [roundKey, paused]);
 
   const heardMidi = reading?.midi ?? null;
 
@@ -64,27 +68,31 @@ export default function BassInput({
           <p className="bass-input__readout">
             {status === 'starting' ? (
               'Waiting for the microphone…'
+            ) : paused ? (
+              'Not listening while the sound plays'
             ) : (
               <>
                 <span>
                   Hearing:{' '}
                   <strong>{heardMidi === null ? '–' : midiToLabel(heardMidi)}</strong>
                 </span>
-                <span>Octaves left: {octavesLeft}</span>
+                {octavesLeft !== undefined && <span>Octaves left: {octavesLeft}</span>}
               </>
             )}
           </p>
-          <p
-            className={`round__feedback bass-input__feedback round__feedback--${
-              playedNote?.correct ? 'correct' : 'incorrect'
-            }`}
-            role="status"
-          >
-            {playedNote &&
-              (playedNote.correct
-                ? `Found ${midiToLabel(playedNote.midi)}`
-                : `Heard ${midiToLabel(playedNote.midi)}`)}
-          </p>
+          {playedNote !== undefined && (
+            <p
+              className={`round__feedback bass-input__feedback round__feedback--${
+                playedNote?.correct ? 'correct' : 'incorrect'
+              }`}
+              role="status"
+            >
+              {playedNote &&
+                (playedNote.correct
+                  ? `Found ${midiToLabel(playedNote.midi)}`
+                  : `Heard ${midiToLabel(playedNote.midi)}`)}
+            </p>
+          )}
         </>
       )}
     </div>

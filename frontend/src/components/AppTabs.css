@@ -1,0 +1,31 @@
+.app-tabs {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  padding: 24px 16px 0;
+}
+
+.app-tabs__tab {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--text-muted);
+  padding: 10px 20px;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.app-tabs__tab:hover {
+  color: var(--text);
+}
+
+.app-tabs__tab:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.app-tabs__tab[aria-current='page'] {
+  background: var(--surface-raised);
+  border-color: var(--border);
+  color: var(--accent);
+}
