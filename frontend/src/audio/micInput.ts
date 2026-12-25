@@ -1,8 +1,14 @@
+import { audioActivity } from './audioActivity';
 import { MicError } from './micErrors';
 import { DETECTION } from './noteDetector';
 
 /** Slightly above the detector's minimum gap, so timer jitter rarely drops one. */
 const POLL_INTERVAL_MS = 35;
+
+/** Bass notes keep plenty of sound below this. Clicks, hats and snares don't. */
+const BEAT_FILTER_HZ = 500;
+/** Each stage makes the cut-off steeper. */
+const BEAT_FILTER_STAGES = 4;
 
 interface MicOptions {
   /** `samples` is reused between calls - read it, don't keep it. */
@@ -39,6 +45,7 @@ export async function startMic({ onSamples, onEnded, signal }: MicOptions): Prom
   function release() {
     clearInterval(timer);
     stream?.getTracks().forEach((track) => track.stop());
+    audioActivity.micListening = false;
     if (context && context.state !== 'closed') void context.close();
   }
 
@@ -59,15 +66,33 @@ export async function startMic({ onSamples, onEnded, signal }: MicOptions): Prom
     const analyser = context.createAnalyser();
     analyser.fftSize = DETECTION.WINDOW_SIZE;
     // Not connected to the speakers, so there's no feedback.
-    context.createMediaStreamSource(stream).connect(analyser);
+    const source = context.createMediaStreamSource(stream);
+    source.connect(analyser);
+
+    // A second listener with most of the drums filtered out, used while the
+    // backing track plays. Without it, a drum hit makes a ringing note look
+    // like it was plucked again.
+    const beatAnalyser = context.createAnalyser();
+    beatAnalyser.fftSize = DETECTION.WINDOW_SIZE;
+    let filtered: AudioNode = source;
+    for (let stage = 0; stage < BEAT_FILTER_STAGES; stage++) {
+      const filter = context.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = BEAT_FILTER_HZ;
+      filtered = filtered.connect(filter);
+    }
+    filtered.connect(beatAnalyser);
+
     await context.resume();
     if (signal.aborted) return;
 
+    audioActivity.micListening = true;
     const { sampleRate } = context;
     const audioContext = context;
     const samples = new Float32Array(analyser.fftSize);
     timer = setInterval(() => {
-      analyser.getFloatTimeDomainData(samples);
+      const listener = audioActivity.beatPlaying ? beatAnalyser : analyser;
+      listener.getFloatTimeDomainData(samples);
       onSamples(samples, sampleRate, audioContext.currentTime * 1000);
     }, POLL_INTERVAL_MS);
   } catch (error) {

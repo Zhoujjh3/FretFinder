@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { buildFretboard, DEFAULT_FRET_COUNT, MARKED_FRETS } from './data/fretboard';
 import { DEFAULT_ROUND_COUNT } from './game/gameEngine';
 import AppTabs from './components/AppTabs';
+import BackingTrack from './components/BackingTrack';
 import Exercises from './components/Exercises';
 import ModeSelect from './components/ModeSelect';
 import Mode1Round from './components/Mode1Round';
@@ -98,6 +99,8 @@ export default function App() {
           onMenu={() => setScreen('menu')}
         />
       )}
+
+      <BackingTrack />
     </main>
   );
 }

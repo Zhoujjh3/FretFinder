@@ -15,6 +15,8 @@ The **Exercises** tab has guided practice, with the fretboard as the visual guid
 
 Click the frets, or turn on "Use my bass" to answer through the mic.
 
+The **backing track** bar at the bottom of every screen is a metronome with optional drum grooves. Set the BPM (the speed of each count) and the time signature. Grooves are written as text patterns in `frontend/src/audio/grooves.ts`. While the mic is on, the drums lose their low tones, so they aren't mistaken for bass notes.
+
 ## Running it locally
 
 ```
