@@ -7,6 +7,14 @@ A flash-card game for learning the fretboard on a 4-string bass. Two modes:
 
 15 rounds per game, no repeats. Live at https://frets.moostin.com.
 
+The **Exercises** tab has guided practice, with the fretboard as the visual guide:
+
+- **One Note, Every String** — play the same note on all four strings.
+- **Call the Number** — "Key of G: play the 4". Practises the Nashville number system.
+- **Hear It, Find It** — hear a root and a mystery note, then play the mystery note back.
+
+Click the frets, or turn on "Use my bass" to answer through the mic.
+
 ## Running it locally
 
 ```

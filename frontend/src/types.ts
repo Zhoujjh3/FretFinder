@@ -24,12 +24,14 @@ export type GameMode = 'mode1' | 'mode2';
 /** 'all' targets every fret; 'markers' restricts to the marker-inlay frets. */
 export type Mode1Variant = 'all' | 'markers';
 
-export type MarkerState = 'hidden' | 'target' | 'correct' | 'incorrect';
+export type MarkerState = 'hidden' | 'target' | 'correct' | 'incorrect' | 'guide' | 'home' | 'next';
 
 export interface Marker {
   row: number;
   col: number;
   state: MarkerState;
+  /** Text on the marker. Without it, only correct markers show their note name. */
+  label?: string;
 }
 
 export interface Mode2RoundData {
@@ -38,7 +40,7 @@ export interface Mode2RoundData {
   matchingCells: FretCell[];
 }
 
-export type Screen = 'menu' | 'mode1' | 'mode2' | 'summary';
+export type Screen = 'menu' | 'mode1' | 'mode2' | 'summary' | 'exercises';
 
 export interface RoundOutcome {
   correct: boolean;

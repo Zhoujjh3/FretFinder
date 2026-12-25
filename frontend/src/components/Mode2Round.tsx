@@ -167,7 +167,7 @@ export default function Mode2Round({
       />
 
       <BassInput
-        roundIndex={roundIndex}
+        roundKey={roundIndex}
         octavesLeft={octavesLeft}
         playedNote={playedNote}
         onNotePlayed={handleNotePlayed}

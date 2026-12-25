@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { SINGLE_INLAY_FRETS, DOUBLE_INLAY_FRETS } from '../data/fretboard';
-import type { Fretboard as FretboardData, FretCell, Marker, MarkerState } from '../types';
+import type { Fretboard as FretboardData, FretCell, Marker } from '../types';
 import './Fretboard.css';
 
 const SINGLE_INLAY_FRET_SET = new Set(SINGLE_INLAY_FRETS);
@@ -34,9 +34,9 @@ export default function Fretboard({
   showStringLabels = true,
 }: FretboardProps) {
   const markerLookup = useMemo(() => {
-    const map = new Map<string, MarkerState>();
+    const map = new Map<string, Marker>();
     for (const marker of markers) {
-      map.set(markerKey(marker.row, marker.col), marker.state);
+      map.set(markerKey(marker.row, marker.col), marker);
     }
     return map;
   }, [markers]);
@@ -69,7 +69,8 @@ export default function Fretboard({
         <div className="fretboard__row" key={`row-${rowIndex}`}>
           <div className="fretboard__string-label">{showStringLabels ? row[0].string : ''}</div>
           {row.map((cell) => {
-            const state = markerLookup.get(markerKey(cell.row, cell.col)) ?? 'hidden';
+            const marker = markerLookup.get(markerKey(cell.row, cell.col));
+            const state = marker?.state ?? 'hidden';
             const isOpen = cell.fret === 0;
             const classNames = [
               'fretboard__cell',
@@ -86,11 +87,13 @@ export default function Fretboard({
                 className={classNames}
                 disabled={!interactive}
                 onClick={() => onCellClick?.(cell)}
-                aria-label={`${cell.string} string, ${isOpen ? 'open' : `fret ${cell.fret}`}`}
+                aria-label={`${cell.string} string, ${isOpen ? 'open' : `fret ${cell.fret}`}${
+                  marker?.label ? `, marked ${marker.label}` : ''
+                }`}
               >
                 {state !== 'hidden' && (
                   <span className={`marker marker--${state}`}>
-                    {state === 'correct' ? shortLabel(cell) : ''}
+                    {marker?.label ?? (state === 'correct' ? shortLabel(cell) : '')}
                   </span>
                 )}
               </button>

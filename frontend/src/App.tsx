@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { buildFretboard, DEFAULT_FRET_COUNT, MARKED_FRETS } from './data/fretboard';
 import { DEFAULT_ROUND_COUNT } from './game/gameEngine';
+import AppTabs from './components/AppTabs';
+import Exercises from './components/Exercises';
 import ModeSelect from './components/ModeSelect';
 import Mode1Round from './components/Mode1Round';
 import Mode2Round from './components/Mode2Round';
@@ -46,12 +48,24 @@ export default function App() {
 
   return (
     <main>
+      {(screen === 'menu' || screen === 'exercises') && (
+        <AppTabs current={screen} onSelect={setScreen} />
+      )}
+
       {screen === 'menu' && (
         <ModeSelect
           onSelectMode1={startMode1}
           onSelectMode2={startMode2}
           showStringLabels={showStringLabels}
           onToggleStringLabels={setShowStringLabels}
+        />
+      )}
+
+      {screen === 'exercises' && (
+        <Exercises
+          fretboard={fretboard}
+          fretCount={DEFAULT_FRET_COUNT}
+          showStringLabels={showStringLabels}
         />
       )}
 
