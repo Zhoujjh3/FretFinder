@@ -1,14 +1,15 @@
-import { useEffect, useMemo, useReducer, useState } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import BassInput from './BassInput';
 import Fretboard from './Fretboard';
 import { useBassSound } from '../audio/useBassSound';
 import { CHROMATIC } from '../data/notes';
-import { EXERCISES, KEY_NAMES, noteName, scaleCells } from '../exercises/exercises';
+import { EXERCISE_GROUPS, exerciseById } from '../exercises/exercises';
 import type { ExerciseId } from '../exercises/exercises';
 import { runReducer, startRun } from '../exercises/exerciseRun';
 import type { ExerciseRun } from '../exercises/exerciseRun';
-import type { Fretboard as FretboardData, FretCell, Marker } from '../types';
-import './ModeSelect.css';
+import { KEY_NAMES } from '../exercises/keys';
+import { markersFor } from '../exercises/markers';
+import type { Fretboard as FretboardData, FretCell } from '../types';
 import './Round.css';
 import './GameSummary.css';
 import './Exercises.css';
@@ -19,79 +20,65 @@ interface ExercisesProps {
   showStringLabels: boolean;
 }
 
-/** Time to read "Yes, the 5 in C is G" before the next mystery note plays. */
+/** Time to read "Yes, the 5 in C is G" before the next sound plays. */
 const NEXT_SOUND_DELAY_MS = 1300;
+const SOUND_NOTE_GAP_S = 0.7;
+const SOUND_LAST_NOTE_S = 1.1;
+/** A 4th up, the usual way to move through the keys. */
+const CYCLE_SEMITONES = 5;
 
 function promptFor(run: ExerciseRun): string {
   const step = run.steps[run.index];
   if (!step) return `${run.firstTries} of ${run.steps.length} right first time`;
-  if (run.id === 'every-string') {
-    return `Play ${noteName(step.cell.midi)} on the ${step.cell.string} string`;
-  }
-  if (run.id === 'call-number') return `Key of ${KEY_NAMES[run.pitchClass]}: play the ${step.number}`;
-  if (!run.awaitingSound) return 'Which note came after the root?';
-  return run.index === 0 ? 'Press "Hear it" to start' : 'Listen for the next note…';
-}
-
-function markersFor(run: ExerciseRun, scale: FretCell[], showGuide: boolean): Marker[] {
-  const step = run.steps[run.index];
-  // Later entries replace earlier ones on the same fret.
-  const markers: Marker[] = [];
-  const mark = ({ row, col }: FretCell, state: Marker['state'], label?: string) =>
-    markers.push({ row, col, state, label });
-
-  if (run.id === 'every-string') {
-    if (showGuide) run.steps.slice(run.index + 1).forEach(({ cell }) => mark(cell, 'guide'));
-    run.steps.slice(0, run.index).forEach(({ cell }) => mark(cell, 'correct'));
-  } else {
-    if (showGuide) scale.forEach((cell, i) => mark(cell, i === 0 ? 'home' : 'guide', `${i + 1}`));
-    // The ear exercise always shows its root, since that's the note it plays first.
-    else if (run.id === 'hear-find') mark(scale[0], 'home', '1');
-    const found = run.steps[run.index - 1];
-    if (found) run.foundCells.forEach((cell) => mark(cell, 'correct', `${found.number}`));
-  }
-
-  if (step && (run.revealed || (showGuide && run.id === 'every-string'))) {
-    mark(step.cell, 'next', step.number === null ? undefined : `${step.number}`);
-  }
-  if (run.wrongCell) mark(run.wrongCell, 'incorrect');
-  return markers;
+  if (!run.awaitingSound) return step.prompt;
+  return run.index === 0 ? 'Press "Hear it" to start' : 'Listen for the next one…';
 }
 
 export default function Exercises({ fretboard, fretCount, showStringLabels }: ExercisesProps) {
   const [run, dispatch] = useReducer(runReducer, null, () => startRun('every-string', fretboard, 0));
   const [showGuide, setShowGuide] = useState(true);
   const sound = useBassSound();
+  const introRef = useRef<HTMLDivElement>(null);
 
-  const exercise = EXERCISES.find(({ id }) => id === run.id)!;
-  const scale = useMemo(() => scaleCells(fretboard, run.pitchClass), [fretboard, run.pitchClass]);
+  const exercise = exerciseById(run.id);
   const step = run.steps[run.index];
   const isDone = !step;
-  const isEar = run.id === 'hear-find';
+  const nextInCycle = (run.pitchClass + CYCLE_SEMITONES) % 12;
 
-  function restart(id: ExerciseId, pitchClass: number) {
+  function restart(id: ExerciseId, pitchClass: number, variant = 0) {
     sound.stop();
-    dispatch({ type: 'restart', run: startRun(id, fretboard, pitchClass) });
+    dispatch({ type: 'restart', run: startRun(id, fretboard, pitchClass, variant) });
   }
 
   function restartWithRandomNote() {
     // 1 to 11 semitones away, so it's never the same note again.
-    restart(run.id, (run.pitchClass + 1 + Math.floor(Math.random() * 11)) % 12);
+    restart(run.id, (run.pitchClass + 1 + Math.floor(Math.random() * 11)) % 12, run.variant);
   }
 
-  function playMysteryNote() {
-    if (!step) return;
+  function chooseExercise(id: ExerciseId) {
+    restart(id, run.pitchClass);
+    // The list is tall, so bring the fretboard into view.
+    introRef.current?.scrollIntoView({ block: 'start' });
+  }
+
+  /** Plays the notes to find: this step's, or the ones it follows on from. */
+  function playPrompt() {
+    const pitches = run.steps.slice(0, run.index + 1).findLast(({ sound }) => sound)?.sound;
+    if (!pitches) return;
     dispatch({ type: 'sound-played' });
-    sound.play([
-      { midi: scale[0].midi, at: 0, length: 0.8 },
-      { midi: step.cell.midi, at: 0.8, length: 1.1 },
-    ]);
+    sound.play(
+      pitches.map((midi, i) => ({
+        midi,
+        at: i * SOUND_NOTE_GAP_S,
+        length: i === pitches.length - 1 ? SOUND_LAST_NOTE_S : SOUND_NOTE_GAP_S,
+      })),
+    );
   }
 
-  // After a right answer, the next mystery note plays by itself.
+  // After a right answer, the next sound plays by itself.
   useEffect(() => {
     if (!run.awaitingSound || run.index === 0 || isDone) return;
-    const timeout = setTimeout(playMysteryNote, NEXT_SOUND_DELAY_MS);
+    const timeout = setTimeout(playPrompt, NEXT_SOUND_DELAY_MS);
     return () => clearTimeout(timeout);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [run.awaitingSound, run.index, run.steps]);
@@ -110,44 +97,70 @@ export default function Exercises({ fretboard, fretCount, showStringLabels }: Ex
 
   return (
     <div className="round">
-      <div className="exercises__cards">
-        {EXERCISES.map(({ id, name, summary }) => (
-          <button
-            key={id}
-            type="button"
-            className="mode-card exercises__card"
-            aria-pressed={id === run.id}
-            onClick={() => restart(id, run.pitchClass)}
-          >
+      <div className="exercises__groups">
+        {EXERCISE_GROUPS.map(({ name, ids }) => (
+          <section key={name} className="exercises__group">
             <h2>{name}</h2>
-            <p>{summary}</p>
-          </button>
+            <div className="exercises__choices">
+              {ids.map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  className="exercises__choice"
+                  aria-pressed={id === run.id}
+                  onClick={() => chooseExercise(id)}
+                >
+                  {exerciseById(id).name}
+                </button>
+              ))}
+            </div>
+          </section>
         ))}
       </div>
 
-      <div className="exercises__intro">
-        <p>{exercise.howTo}</p>
+      <div className="exercises__intro" ref={introRef}>
+        <div className="exercises__how-to">
+          <h2>{exercise.name}</h2>
+          <p>{exercise.howTo}</p>
+        </div>
         <div className="exercises__picker">
-          <label>
-            {exercise.pickerLabel}
+          {exercise.variants && (
             <select
-              value={run.pitchClass}
-              onChange={(e) => restart(run.id, Number(e.target.value))}
+              aria-label="Version"
+              value={run.variant}
+              onChange={(e) => restart(run.id, run.pitchClass, Number(e.target.value))}
             >
-              {CHROMATIC.map(({ pitchClass, display }) => (
-                <option key={pitchClass} value={pitchClass}>
-                  {run.id === 'every-string' ? display : KEY_NAMES[pitchClass]}
+              {exercise.variants.map((label, i) => (
+                <option key={label} value={i}>
+                  {label}
                 </option>
               ))}
             </select>
-          </label>
-          <button
-            type="button"
-            className="round__button round__button--ghost"
-            onClick={restartWithRandomNote}
-          >
-            Random
-          </button>
+          )}
+          {exercise.pickerLabel && (
+            <>
+              <label>
+                {exercise.pickerLabel}
+                <select
+                  value={run.pitchClass}
+                  onChange={(e) => restart(run.id, Number(e.target.value), run.variant)}
+                >
+                  {CHROMATIC.map(({ pitchClass, display }) => (
+                    <option key={pitchClass} value={pitchClass}>
+                      {run.id === 'every-string' ? display : KEY_NAMES[pitchClass]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                type="button"
+                className="round__button round__button--ghost"
+                onClick={restartWithRandomNote}
+              >
+                Random
+              </button>
+            </>
+          )}
         </div>
       </div>
 
@@ -171,7 +184,7 @@ export default function Exercises({ fretboard, fretCount, showStringLabels }: Ex
       <Fretboard
         fretboard={fretboard}
         fretCount={fretCount}
-        markers={markersFor(run, scale, showGuide)}
+        markers={markersFor(run, showGuide)}
         interactive={!isDone}
         onCellClick={handleCellClick}
         showStringLabels={showStringLabels}
@@ -183,22 +196,24 @@ export default function Exercises({ fretboard, fretCount, showStringLabels }: Ex
             <button
               type="button"
               className="round__button"
-              onClick={() => restart(run.id, run.pitchClass)}
+              onClick={() => restart(run.id, run.pitchClass, run.variant)}
             >
               Go again
             </button>
-            <button
-              type="button"
-              className="round__button round__button--ghost"
-              onClick={restartWithRandomNote}
-            >
-              {run.id === 'every-string' ? 'New note' : 'New key'}
-            </button>
+            {exercise.pickerLabel && (
+              <button
+                type="button"
+                className="round__button round__button--ghost"
+                onClick={() => restart(run.id, nextInCycle, run.variant)}
+              >
+                {`Next: ${KEY_NAMES[nextInCycle]}`}
+              </button>
+            )}
           </>
         ) : (
           <>
-            {isEar && (
-              <button type="button" className="round__button" onClick={playMysteryNote}>
+            {exercise.isEar && (
+              <button type="button" className="round__button" onClick={playPrompt}>
                 {run.index === 0 && run.awaitingSound ? 'Hear it' : 'Hear it again'}
               </button>
             )}
@@ -230,11 +245,15 @@ export default function Exercises({ fretboard, fretCount, showStringLabels }: Ex
 
       <p className="exercises__notes">
         {exercise.micNote}
-        <br />
-        {exercise.source.text}{' '}
-        <a href={exercise.source.url} target="_blank" rel="noreferrer">
-          {exercise.source.site}
-        </a>
+        {exercise.source && (
+          <>
+            <br />
+            {exercise.source.text}{' '}
+            <a href={exercise.source.url} target="_blank" rel="noreferrer">
+              {exercise.source.site}
+            </a>
+          </>
+        )}
       </p>
     </div>
   );

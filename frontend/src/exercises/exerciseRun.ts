@@ -1,6 +1,8 @@
 import type { Fretboard, FretCell } from '../types';
-import { buildSteps, KEY_NAMES, noteName, numberInKey } from './exercises';
-import type { ExerciseId, Step } from './exercises';
+import { noteName } from './exercises';
+import type { ExerciseId } from './exercises';
+import { buildSteps } from './steps';
+import type { Step } from './steps';
 
 export interface Feedback {
   correct: boolean;
@@ -10,8 +12,10 @@ export interface Feedback {
 /** One run through an exercise, from the first note to the last. */
 export interface ExerciseRun {
   id: ExerciseId;
-  /** The note to find, or the key's root */
+  /** The note to find, or the root of the key or chord */
   pitchClass: number;
+  /** Index into the exercise's variants */
+  variant: number;
   steps: Step[];
   index: number;
   /** Steps answered right first time, without being shown the answer */
@@ -20,10 +24,10 @@ export interface ExerciseRun {
   spoiled: boolean;
   /** The current step's answer is showing on the fretboard */
   revealed: boolean;
-  /** Hear It, Find It: the current note hasn't been played to the player yet */
+  /** The current step's sound hasn't been played to the player yet */
   awaitingSound: boolean;
   feedback: Feedback | null;
-  /** Frets of the last right answer */
+  /** The fret found for each finished step */
   foundCells: FretCell[];
   wrongCell: FretCell | null;
 }
@@ -35,42 +39,35 @@ export type RunAction =
   | { type: 'sound-played' }
   | { type: 'reveal' };
 
-export function startRun(id: ExerciseId, fretboard: Fretboard, pitchClass: number): ExerciseRun {
+export function startRun(
+  id: ExerciseId,
+  fretboard: Fretboard,
+  pitchClass: number,
+  variant = 0,
+): ExerciseRun {
+  const steps = buildSteps(id, fretboard, pitchClass, variant);
   return {
     id,
     pitchClass,
-    steps: buildSteps(id, fretboard, pitchClass),
+    variant,
+    steps,
     index: 0,
     firstTries: 0,
     spoiled: false,
     revealed: false,
-    awaitingSound: id === 'hear-find',
+    awaitingSound: steps[0].sound !== undefined,
     feedback: null,
     foundCells: [],
     wrongCell: null,
   };
 }
 
-function describeRight(run: ExerciseRun, step: Step): string {
-  const name = noteName(step.cell.midi);
-  if (step.number === null) return `Yes, that's ${name} on the ${step.cell.string} string.`;
-  return `Yes, the ${step.number} in ${KEY_NAMES[run.pitchClass]} is ${name}.`;
-}
-
-function describeWrong(run: ExerciseRun, step: Step, midi: number, cell?: FretCell): string {
+function describeWrong(step: Step, midi: number, cell?: FretCell): string {
   const heard = `${cell ? 'That was' : 'Heard'} ${noteName(midi)}.`;
+  if (midi % 12 !== step.cell.pitchClass) return `${heard} ${step.hintFor(midi)}`.trim();
+  if (step.needsString && cell) return `${heard} Right note, wrong string.`;
   const direction = midi < step.cell.midi ? 'Go higher.' : 'Go lower.';
-
-  if (midi % 12 === step.cell.pitchClass) {
-    const mistake = step.number === null && cell ? 'wrong string' : 'wrong octave';
-    return `${heard} Right note, ${mistake}.${mistake === 'wrong octave' ? ` ${direction}` : ''}`;
-  }
-  if (run.id === 'call-number') {
-    const number = numberInKey(midi, run.pitchClass);
-    const key = KEY_NAMES[run.pitchClass];
-    return `${heard} ${number === null ? `It isn't in the key of ${key}.` : `That's the ${number}.`}`;
-  }
-  return run.id === 'hear-find' ? `${heard} ${direction}` : heard;
+  return `${heard} Right note, wrong octave. ${direction}`;
 }
 
 export function runReducer(run: ExerciseRun, action: RunAction): ExerciseRun {
@@ -80,7 +77,7 @@ export function runReducer(run: ExerciseRun, action: RunAction): ExerciseRun {
   if (!step) return run;
 
   if (action.type === 'sound-played') {
-    return { ...run, awaitingSound: false, feedback: null, foundCells: [], wrongCell: null };
+    return { ...run, awaitingSound: false, feedback: null, wrongCell: null };
   }
   if (run.awaitingSound) return run;
   if (action.type === 'reveal') {
@@ -89,12 +86,12 @@ export function runReducer(run: ExerciseRun, action: RunAction): ExerciseRun {
 
   const { midi, cell } = action;
   // A click shows which string was used. The mic can't.
-  const isRightString = step.number !== null || !cell || cell.row === step.cell.row;
+  const isRightString = !step.needsString || !cell || cell.row === step.cell.row;
   if (!step.acceptedMidi.includes(midi) || !isRightString) {
     return {
       ...run,
       spoiled: true,
-      feedback: { correct: false, text: describeWrong(run, step, midi, cell) },
+      feedback: { correct: false, text: describeWrong(step, midi, cell) },
       wrongCell: cell ?? null,
     };
   }
@@ -105,9 +102,9 @@ export function runReducer(run: ExerciseRun, action: RunAction): ExerciseRun {
     firstTries: run.firstTries + (run.spoiled ? 0 : 1),
     spoiled: false,
     revealed: false,
-    awaitingSound: run.id === 'hear-find',
-    feedback: { correct: true, text: describeRight(run, step) },
-    foundCells: [cell ?? step.cell],
+    awaitingSound: run.steps[run.index + 1]?.sound !== undefined,
+    feedback: { correct: true, text: step.rightText },
+    foundCells: [...run.foundCells, cell ?? step.cell],
     wrongCell: null,
   };
 }
