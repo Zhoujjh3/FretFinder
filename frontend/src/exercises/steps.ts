@@ -3,21 +3,23 @@ import {
   chordInKey,
   chordName,
   chordNoteName,
+  CHORD_SEMITONES,
   explainSpelling,
   FIFTH,
+  intervalLabel,
   makeChord,
   OCTAVE,
   ROLE_LABELS,
   ROLE_NAMES,
   ROOT,
+  SEVENTH,
   THIRD,
-  TRIAD_SEMITONES,
 } from './chords';
 import type { Chord, Quality } from './chords';
 import { noteName } from './exercises';
 import type { ExerciseId } from './exercises';
 import { KEY_NAMES } from './keys';
-import { easiestShape, lowRoot, scaleCells } from './voicings';
+import { cellsAt, easiestShape, lowRoot, nearbyCell, scaleCells } from './voicings';
 
 export interface GuideNote {
   cell: FretCell;
@@ -35,7 +37,8 @@ export interface Step {
   /** Marker text once it has been found */
   foundLabel: string;
   prompt: string;
-  rightText: string;
+  /** What the right note is, worded to follow "Yes, " */
+  fact: string;
   /** Extra help after a wrong note */
   hintFor: (midi: number) => string;
   /** Every exact pitch that counts as right */
@@ -61,11 +64,17 @@ const HAND_POSITION_FRETS = 4;
 const HIGHEST_ROOT_WITH_OCTAVE = 46;
 /** The highest root that still leaves room for its 5th. */
 const HIGHEST_ROOT = 51;
+/** The highest root that still leaves room for its 7th. */
+const HIGHEST_ROOT_WITH_SEVENTH = 47;
 
 const UP = [ROOT, THIRD, FIFTH];
 const DOWN = [FIFTH, THIRD, ROOT];
 const UP_AND_DOWN = [ROOT, THIRD, FIFTH, THIRD, ROOT];
+const UP_TO_OCTAVE = [ROOT, THIRD, FIFTH, OCTAVE];
 const TOP_DOWN = [OCTAVE, FIFTH, THIRD, FIFTH];
+const SEVENTH_UP = [ROOT, THIRD, FIFTH, SEVENTH];
+const SEVENTH_DOWN = [SEVENTH, FIFTH, THIRD, ROOT];
+const SEVENTH_UP_AND_DOWN = [ROOT, THIRD, FIFTH, SEVENTH, FIFTH, THIRD, ROOT];
 
 /** Semitones above the root for major scale numbers 1 to 8. */
 const MAJOR_SCALE = [0, 2, 4, 5, 7, 9, 11, 12];
@@ -114,10 +123,10 @@ function chordStep({ chord, role, cell }: ChordNote, group: number, prefix = '')
     label: ROLE_LABELS[role],
     foundLabel: name,
     prompt: `${prefix}${chordName(chord)}: play the ${ROLE_NAMES[role]}`,
-    rightText: `Yes, ${explainSpelling(name)} is the ${ROLE_NAMES[role]} of ${chordName(chord)}.`,
+    fact: `${explainSpelling(name)} is the ${ROLE_NAMES[role]} of ${chordName(chord)}.`,
     hintFor: (midi) => {
       const semitones = (midi - chord.rootPitchClass + 120) % 12;
-      const other = TRIAD_SEMITONES[chord.quality].indexOf(semitones);
+      const other = CHORD_SEMITONES[chord.quality].indexOf(semitones);
       return other === -1 ? higherOrLower(cell.midi)(midi) : `That's the ${ROLE_NAMES[other]}.`;
     },
     acceptedMidi: [cell.midi],
@@ -125,7 +134,7 @@ function chordStep({ chord, role, cell }: ChordNote, group: number, prefix = '')
   };
 }
 
-/** Steps for one chord, playing `roles` in order from a shape listed root, 3rd, 5th, octave. */
+/** Steps for one chord, playing `roles` in order from a shape made by chordShape. */
 function chordSteps(
   chord: Chord,
   shape: FretCell[],
@@ -136,30 +145,42 @@ function chordSteps(
   return roles.map((role) => chordStep({ chord, role, cell: shape[role] }, group, prefix));
 }
 
-function pitchesFrom(root: number, quality: Quality, withOctave = false): number[] {
-  const pitches = TRIAD_SEMITONES[quality].map((semitones) => root + semitones);
-  return withOctave ? pitches : pitches.slice(ROOT, OCTAVE);
-}
-
-/** The easiest shape among `roots`, which are exact pitches. */
+/**
+ * The easiest shape among `roots`, which are exact pitches. `roles` must rise
+ * in pitch, and each one is an index into the returned cells.
+ */
 function chordShape(
   fretboard: Fretboard,
   chord: Chord,
   roots: number[],
   near?: FretCell,
-  withOctave = false,
+  roles = UP,
 ): FretCell[] {
-  const options = roots.map((root) => pitchesFrom(root, chord.quality, withOctave));
+  const options = roots.map((root) =>
+    roles.map((role) => root + CHORD_SEMITONES[chord.quality][role]),
+  );
   const shape = easiestShape(fretboard, options, near);
   if (!shape) throw new Error(`No shape fits ${chordName(chord)}`);
-  return shape;
+  const byRole: FretCell[] = [];
+  roles.forEach((role, i) => (byRole[role] = shape[i]));
+  return byRole;
 }
 
 /** Moves through chords one after another, keeping each close to the last. */
-function connectedShapes(fretboard: Fretboard, chords: Chord[], start: FretCell): FretCell[][] {
+function connectedShapes(
+  fretboard: Fretboard,
+  chords: Chord[],
+  start: FretCell,
+  canUseRoot: (midi: number) => boolean = () => true,
+): FretCell[][] {
   let near = start;
   return chords.map((chord) => {
-    const shape = chordShape(fretboard, chord, allOctaves(fretboard, chord.rootPitchClass), near);
+    const shape = chordShape(
+      fretboard,
+      chord,
+      allOctaves(fretboard, chord.rootPitchClass).filter(canUseRoot),
+      near,
+    );
     near = shape[ROOT];
     return shape;
   });
@@ -173,7 +194,7 @@ function everyString(fretboard: Fretboard, pitchClass: number): Step[] {
       cell: cells[0],
       foundLabel: name,
       prompt: `Play ${name} on the ${cells[0].string} string`,
-      rightText: `Yes, that's ${name} on the ${cells[0].string} string.`,
+      fact: `that's ${name} on the ${cells[0].string} string.`,
       hintFor: () => '',
       acceptedMidi: cells.map((cell) => cell.midi),
       needsString: true,
@@ -197,7 +218,7 @@ function callNumber(fretboard: Fretboard, key: number): Step[] {
       label: `${number}`,
       foundLabel: `${number}`,
       prompt: `Key of ${KEY_NAMES[key]}: play the ${number}`,
-      rightText: `Yes, the ${number} in ${KEY_NAMES[key]} is ${chordInKey(key, number).root}.`,
+      fact: `the ${number} in ${KEY_NAMES[key]} is ${chordInKey(key, number).root}.`,
       hintFor: (midi) => {
         const heard = MAJOR_SCALE.indexOf((midi - key + 120) % 12);
         return heard === -1
@@ -222,7 +243,7 @@ function hearFind(fretboard: Fretboard, key: number): Step[] {
       label: `${number}`,
       foundLabel: `${number}`,
       prompt: 'Which note came after the root?',
-      rightText: `Yes, the ${number} in ${KEY_NAMES[key]} is ${name}.`,
+      fact: `the ${number} in ${KEY_NAMES[key]} is ${name}.`,
       hintFor: higherOrLower(cell.midi),
       acceptedMidi: [cell.midi],
       group,
@@ -256,8 +277,7 @@ function hearTriad(fretboard: Fretboard, root: number): Step[] {
       ...step,
       prompt: ['Play the root', 'Now play the 3rd you heard', 'Now play the 5th you heard'][role],
       // Naming the chord before the last note would give the rest away.
-      rightText:
-        role === FIFTH ? `Yes, that was ${chordName(chord)}.` : `Yes, ${step.foundLabel}.`,
+      fact: role === FIFTH ? `that was ${chordName(chord)}.` : `that's ${step.foundLabel}.`,
       hintFor: higherOrLower(step.cell.midi),
       map,
       sound: role === ROOT ? shape.map((cell) => cell.midi) : undefined,
@@ -266,7 +286,7 @@ function hearTriad(fretboard: Fretboard, root: number): Step[] {
 }
 
 function wholeNeck(fretboard: Fretboard, chord: Chord): Step[] {
-  const [, third, fifth] = TRIAD_SEMITONES[chord.quality];
+  const [, third, fifth] = CHORD_SEMITONES[chord.quality];
   const steps: Step[] = [];
   for (let low = 0; low < fretboard[0].length; low += HAND_POSITION_FRETS) {
     const high = low + HAND_POSITION_FRETS - 1;
@@ -283,36 +303,34 @@ function wholeNeck(fretboard: Fretboard, chord: Chord): Step[] {
   return steps;
 }
 
-/**
- * Roots of the seven chords and the closing 1, starting from the key's lowest
- * root. Any above `highest` drop an octave to stay on the fretboard.
- */
-function keyRoots(fretboard: Fretboard, key: number, highest: number): number[] {
-  const low = lowRoot(fretboard, key).midi;
-  return MAJOR_SCALE.map((semitones) => {
-    const root = low + semitones;
-    return root > highest ? root - 12 : root;
-  });
+interface ClimbOptions {
+  /** Scale numbers to climb. 8 is the 1 chord again, an octave up. */
+  numbers: number[];
+  withSevenths?: boolean;
+  /** The chord notes each shape needs, from low to high */
+  shapeRoles: number[];
+  /** Roots above this drop an octave to stay on the fretboard. */
+  highestRoot: number;
+  /** The chord notes to play, in order */
+  rolesFor: (position: number, isGoingUp: boolean) => number[];
 }
 
-function climb(
-  fretboard: Fretboard,
-  key: number,
-  withOctave: boolean,
-  rolesFor: (position: number, isGoingUp: boolean) => number[],
-): Step[] {
-  const roots = keyRoots(fretboard, key, withOctave ? HIGHEST_ROOT_WITH_OCTAVE : HIGHEST_ROOT);
-  let near = lowRoot(fretboard, key);
-  const chords = roots.map((root, i) => {
-    const number = (i % 7) + 1;
-    const chord = chordInKey(key, number);
-    const shape = chordShape(fretboard, chord, [root], near, withOctave);
+/** Plays the chord on each step of a key, going up and then back down. */
+function climb(fretboard: Fretboard, key: number, options: ClimbOptions): Step[] {
+  const lowest = lowRoot(fretboard, key);
+  let near = lowest;
+  const chords = options.numbers.map((position) => {
+    const number = ((position - 1) % 7) + 1;
+    const chord = chordInKey(key, number, options.withSevenths);
+    const highRoot = lowest.midi + MAJOR_SCALE[position - 1];
+    const root = highRoot > options.highestRoot ? highRoot - 12 : highRoot;
+    const shape = chordShape(fretboard, chord, [root], near, options.shapeRoles);
     near = shape[ROOT];
     return { number, chord, shape };
   });
   const path = [...chords, ...chords.slice(0, -1).reverse()];
   return path.flatMap(({ number, chord, shape }, i) =>
-    chordSteps(chord, shape, rolesFor(i, i < chords.length), i, `${number} chord, `),
+    chordSteps(chord, shape, options.rolesFor(i, i < chords.length), i, `${number} chord, `),
   );
 }
 
@@ -333,7 +351,7 @@ function stayPut(fretboard: Fretboard, key: number, numbers: number[]): Step[] {
     const chord = chordInKey(key, number);
     return NEARBY_TRIADS[number].map((semitones) => {
       const cell = cells.find(({ midi }) => midi === root.midi + semitones)!;
-      const role = TRIAD_SEMITONES[chord.quality].indexOf(
+      const role = CHORD_SEMITONES[chord.quality].indexOf(
         (cell.midi - chord.rootPitchClass + 120) % 12,
       );
       return chordStep({ chord, role, cell }, group, `${number} chord, `);
@@ -351,7 +369,7 @@ function sixTwoFiveOne(fretboard: Fretboard, key: number): Step[] {
     ...chordStep({ chord, role: ROOT, cell: shapes[i][ROOT] }, 0),
     label: `${numbers[i]}`,
     prompt: `${inKey}${numbers[i]} chord: play the root`,
-    rightText: `Yes, the ${numbers[i]} chord is ${chordName(chord)}.`,
+    fact: `the ${numbers[i]} chord is ${chordName(chord)}.`,
     acceptedMidi: allOctaves(fretboard, chord.rootPitchClass),
   }));
   const triads = chords.flatMap((chord, i) =>
@@ -363,7 +381,7 @@ function sixTwoFiveOne(fretboard: Fretboard, key: number): Step[] {
 function walkTriad(fretboard: Fretboard, root: number): Step[] {
   return (['major', 'minor'] as const).flatMap((quality, group) => {
     const chord = makeChord(root, quality);
-    const shape = chordShape(fretboard, chord, [lowRoot(fretboard, root).midi], undefined, true);
+    const shape = chordShape(fretboard, chord, [lowRoot(fretboard, root).midi], undefined, UP_TO_OCTAVE);
     return chordSteps(chord, shape, [ROOT, THIRD, FIFTH, OCTAVE, FIFTH, THIRD, ROOT], group);
   });
 }
@@ -374,11 +392,9 @@ function changeOneNote(fretboard: Fretboard, root: number): Step[] {
   return path.flatMap((quality, group) => {
     // The root keeps one name throughout, since it's the note that never changes.
     const chord = { root: KEY_NAMES[root], rootPitchClass: root, quality };
-    const [, third, fifth] = TRIAD_SEMITONES[quality];
-    const labels = ['R', third === 3 ? 'b3' : '3', fifth === 6 ? 'b5' : '5'];
     return chordSteps(chord, chordShape(fretboard, chord, [midi]), UP, group).map((step, role) => ({
       ...step,
-      label: labels[role],
+      label: intervalLabel(quality, role),
     }));
   });
 }
@@ -406,7 +422,7 @@ function threeWays(fretboard: Fretboard, rootPitchClass: number): Step[] {
 
 function anyNote(fretboard: Fretboard, chord: Chord): Step[] {
   const root = lowRoot(fretboard, chord.rootPitchClass);
-  const [, third, fifth] = TRIAD_SEMITONES[chord.quality];
+  const [, third, fifth] = CHORD_SEMITONES[chord.quality];
   const canGoBelowRoot = root.midi + fifth - 12 >= fretboard[fretboard.length - 1][0].midi;
   const orders = [
     { roles: [ROOT, THIRD, FIFTH], semitones: [0, third, fifth] },
@@ -450,6 +466,155 @@ function nameChordNote(fretboard: Fretboard): Step[] {
   });
 }
 
+/** One root through four 7th chords, each a single note away from the last. */
+function walkSeventh(fretboard: Fretboard, root: number): Step[] {
+  const { midi } = lowRoot(fretboard, root);
+  const path: Quality[] = ['major 7', 'dominant 7', 'minor 7', 'minor 7 flat 5'];
+  return path.flatMap((quality, group) => {
+    const chord = { root: KEY_NAMES[root], rootPitchClass: root, quality };
+    const shape = chordShape(fretboard, chord, [midi], undefined, SEVENTH_UP);
+    return chordSteps(chord, shape, SEVENTH_UP_AND_DOWN, group).map((step, i) => ({
+      ...step,
+      label: intervalLabel(quality, SEVENTH_UP_AND_DOWN[i]),
+    }));
+  });
+}
+
+/** A step for a note just outside the chord that leads into `target`. */
+function approachStep(
+  fretboard: Fretboard,
+  target: FretCell,
+  /** Semitones from the target, negative for below */
+  offset: number,
+  targetName: string,
+  group: number,
+  prefix: string,
+): Step {
+  const cell = nearbyCell(fretboard, target, offset);
+  if (!cell) throw new Error(`No fret ${offset} from ${targetName}`);
+  const distance = Math.abs(offset) === 1 ? 'one fret' : 'two frets';
+  const where = `${distance} ${offset < 0 ? 'below' : 'above'}`;
+  return {
+    cell,
+    label: '→',
+    foundLabel: noteName(cell.midi).split('/')[0],
+    prompt: `${prefix}play the note ${where} ${targetName}`,
+    fact: `${noteName(cell.midi)} is ${where} ${targetName}.`,
+    hintFor: higherOrLower(cell.midi),
+    acceptedMidi: [cell.midi],
+    group,
+  };
+}
+
+/** Semitones to each dominant 7 chord note from the scale note above it. */
+const SCALE_NOTE_ABOVE: Record<number, number> = { [ROOT]: 2, [THIRD]: 1, [FIFTH]: 2, [SEVENTH]: 2 };
+
+function approachChord(fretboard: Fretboard, root: number, variant: number): Step[] {
+  const chord = makeChord(root, 'dominant 7');
+  // The root needs a fret below it.
+  const { midi } = lowRoot(fretboard, root);
+  const shape = chordShape(fretboard, chord, [midi], undefined, SEVENTH_UP);
+  const prefix = `${chordName(chord)}: `;
+  return [...SEVENTH_UP, ...SEVENTH_DOWN.slice(1)].flatMap((role, group) => {
+    const offsets = [[-1], [SCALE_NOTE_ABOVE[role]], [SCALE_NOTE_ABOVE[role], -1]][variant];
+    const target = `the ${ROLE_NAMES[role]}`;
+    return [
+      ...offsets.map((offset) =>
+        approachStep(fretboard, shape[role], offset, target, group, prefix),
+      ),
+      chordStep({ chord, role, cell: shape[role] }, group),
+    ];
+  });
+}
+
+function approachRoots(fretboard: Fretboard, key: number, offset: number): Step[] {
+  const numbers = [1, 6, 2, 5, 1];
+  const chords = numbers.map((number) => chordInKey(key, number));
+  const shapes = connectedShapes(
+    fretboard,
+    chords,
+    lowRoot(fretboard, key),
+    (midi) => cellsAt(fretboard, midi + offset).length > 0,
+  );
+  return chords.flatMap((chord, group) => {
+    const prefix = `${numbers[group]} chord, `;
+    const lead = `${prefix}${chordName(chord)}: `;
+    return [
+      approachStep(fretboard, shapes[group][ROOT], offset, 'the root', group, lead),
+      ...chordSteps(chord, shapes[group], UP, group, prefix),
+    ];
+  });
+}
+
+/** The middle notes of a bar that climbs, and of one that comes down from the root. */
+const CLIMBING_BAR = { roles: [ROOT, THIRD, FIFTH], octaves: [0, 0, 0] };
+const FALLING_BAR = { roles: [ROOT, SEVENTH, FIFTH], octaves: [0, -12, -12] };
+
+/** Chooses each bar's octave so the line moves in the smallest steps overall. */
+function smoothestBars(fretboard: Fretboard, chords: Chord[]): number[][] {
+  const lowestRoot = lowRoot(fretboard, chords[0].rootPitchClass);
+  let lines: { bars: number[][]; cost: number }[] = [{ bars: [], cost: 0 }];
+  chords.forEach((chord, i) => {
+    const { roles, octaves } = i % 2 === 0 ? CLIMBING_BAR : FALLING_BAR;
+    const bars = [...new Set(allOctaves(fretboard, chord.rootPitchClass))]
+      .map((root) => roles.map((role, j) => root + CHORD_SEMITONES[chord.quality][role] + octaves[j]))
+      .filter((bar) => bar.every((midi) => cellsAt(fretboard, midi).length > 0));
+    lines = bars.map((bar) =>
+      lines
+        .map((line) => {
+          const last = line.bars.at(-1)?.at(-1);
+          // Starting low is only a mild preference.
+          const step =
+            last === undefined ? (bar[0] - lowestRoot.midi) / 4 : Math.abs(bar[0] - last);
+          return { bars: [...line.bars, bar], cost: line.cost + Math.abs(step) };
+        })
+        .reduce((best, line) => (line.cost < best.cost ? line : best)),
+    );
+  });
+  return lines.reduce((best, line) => (line.cost < best.cost ? line : best)).bars;
+}
+
+/**
+ * Four notes a bar: the root, two more chord notes, then a note a fret away
+ * from the next root. Bars take turns to climb and to come back down.
+ */
+function walkingLine(fretboard: Fretboard, key: number, progression: number[]): Step[] {
+  const numbers = [...progression, ...progression];
+  // End on the 1 chord, which 2-5-1 already does.
+  if (numbers.at(-1) !== 1) numbers.push(1);
+  const chords = numbers.map((number) => chordInKey(key, number, true));
+
+  let near: FretCell | undefined;
+  const bars = smoothestBars(fretboard, chords).map((pitches) => {
+    const rising = [...pitches].sort((a, b) => a - b);
+    const shape = easiestShape(fretboard, [rising], near);
+    if (!shape) throw new Error(`No shape fits ${rising.join(', ')}`);
+    const cells = pitches.map((midi) => shape[rising.indexOf(midi)]);
+    near = cells[0];
+    return cells;
+  });
+
+  return chords.flatMap((chord, i) => {
+    const { roles, octaves } = i % 2 === 0 ? CLIMBING_BAR : FALLING_BAR;
+    const steps = bars[i].map((cell, j) => {
+      const step = chordStep({ chord, role: roles[j], cell }, i, `${numbers[i]} chord, `);
+      return octaves[j] === 0 ? step : { ...step, prompt: `${step.prompt} below` };
+    });
+    if (i === chords.length - 1) return steps.slice(0, 1);
+
+    const last = bars[i][2].midi;
+    const nextRoot = bars[i + 1][0];
+    const distance = (offset: number) => Math.abs(nextRoot.midi + offset - last);
+    const [offset] = [-1, 1]
+      .filter(
+        (option) => distance(option) > 0 && cellsAt(fretboard, nextRoot.midi + option).length > 0,
+      )
+      .sort((a, b) => distance(a) - distance(b));
+    const nextName = `${chords[i + 1].root}, the next root`;
+    return [...steps, approachStep(fretboard, nextRoot, offset, nextName, i, 'Beat 4: ')];
+  });
+}
+
 /** `variant` is an index into the exercise's `variants`. */
 export function buildSteps(
   id: ExerciseId,
@@ -458,6 +623,9 @@ export function buildSteps(
   variant: number,
 ): Step[] {
   const quality: Quality = variant === 1 ? 'minor' : 'major';
+  /** For the climbs: up all the way then down, or alternate chord by chord. */
+  const playsUp = (position: number, isGoingUp: boolean) =>
+    variant === 1 ? position % 2 === 0 : isGoingUp;
   switch (id) {
     case 'every-string':
       return everyString(fretboard, pitchClass);
@@ -466,9 +634,11 @@ export function buildSteps(
     case 'call-number':
       return callNumber(fretboard, pitchClass);
     case 'climb-key':
-      return climb(fretboard, pitchClass, false, (position, isGoingUp) => {
-        const playsUp = variant === 1 ? position % 2 === 0 : isGoingUp;
-        return playsUp ? UP : DOWN;
+      return climb(fretboard, pitchClass, {
+        numbers: [1, 2, 3, 4, 5, 6, 7, 8],
+        shapeRoles: UP,
+        highestRoot: HIGHEST_ROOT,
+        rolesFor: (...position) => (playsUp(...position) ? UP : DOWN),
       });
     case 'stay-put':
       return stayPut(fretboard, pitchClass, variant === 1 ? [1, 6, 2, 5, 1] : [1, 4, 5, 1]);
@@ -483,11 +653,32 @@ export function buildSteps(
     case 'any-note':
       return anyNote(fretboard, makeChord(pitchClass, quality));
     case 'top-down':
-      return climb(fretboard, pitchClass, true, () => TOP_DOWN);
+      return climb(fretboard, pitchClass, {
+        numbers: [1, 2, 3, 4, 5, 6, 7, 8],
+        shapeRoles: UP_TO_OCTAVE,
+        highestRoot: HIGHEST_ROOT_WITH_OCTAVE,
+        rolesFor: () => TOP_DOWN,
+      });
     case 'cycle':
       return cycle(fretboard, pitchClass, quality);
     case 'name-chord-note':
       return nameChordNote(fretboard);
+    case 'walk-seventh':
+      return walkSeventh(fretboard, pitchClass);
+    case 'climb-sevenths':
+      return climb(fretboard, pitchClass, {
+        numbers: [1, 2, 3, 4, 5, 6, 7],
+        withSevenths: true,
+        shapeRoles: SEVENTH_UP,
+        highestRoot: HIGHEST_ROOT_WITH_SEVENTH,
+        rolesFor: (...position) => (playsUp(...position) ? SEVENTH_UP : SEVENTH_DOWN),
+      });
+    case 'approach-chord':
+      return approachChord(fretboard, pitchClass, variant);
+    case 'approach-roots':
+      return approachRoots(fretboard, pitchClass, variant === 1 ? 1 : -1);
+    case 'walking-line':
+      return walkingLine(fretboard, pitchClass, variant === 1 ? [1, 6, 2, 5] : [2, 5, 1]);
     case 'hear-find':
       return hearFind(fretboard, pitchClass);
     case 'hear-triad':

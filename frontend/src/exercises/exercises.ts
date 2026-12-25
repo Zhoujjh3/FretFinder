@@ -14,6 +14,11 @@ export type ExerciseId =
   | 'top-down'
   | 'cycle'
   | 'name-chord-note'
+  | 'walk-seventh'
+  | 'climb-sevenths'
+  | 'approach-chord'
+  | 'approach-roots'
+  | 'walking-line'
   | 'hear-find'
   | 'hear-triad';
 
@@ -34,6 +39,10 @@ export interface Exercise {
 const SHAPE_MIC_NOTE =
   "The mic checks each note and the order. It can't see which strings or fingers you use, so check your hand against the guide.";
 const ORDER_MIC_NOTE = 'The mic checks each note, its octave and the order. Pluck every note.';
+const APPROACH_MIC_NOTE =
+  'The mic checks each note, its octave and the order. Pluck both notes at first. If you slide into the root, the mic may miss it.';
+const TIMING_MIC_NOTE =
+  'The mic checks each note, its octave and the order, but not your timing.';
 
 export const EXERCISES: Exercise[] = [
   {
@@ -204,6 +213,75 @@ export const EXERCISES: Exercise[] = [
     source: null,
   },
   {
+    id: 'walk-seventh',
+    name: 'Walk the 7th Chord',
+    howTo:
+      'A 7th chord is a triad with one more note on top. Play four types from the same root, up and back down. Only one note changes each time. For C, a chord chart writes them Cmaj7, C7, Cm7 and Cm7b5.',
+    pickerLabel: 'Root',
+    micNote: ORDER_MIC_NOTE,
+    source: {
+      text: "Based on TalkingBass's 7th chord guide.",
+      site: 'TalkingBass',
+      url: 'https://www.talkingbass.net/seventh-chord-arpeggios-for-bass-the-ultimate-guide/',
+    },
+  },
+  {
+    id: 'climb-sevenths',
+    name: '7th Chords in the Key',
+    howTo:
+      'Play the 7th chord on each step of the major scale, going up and then back down. The 1 and 4 are major 7, the 2, 3 and 6 are minor 7, the 5 is a plain 7, and the 7 is minor 7 flat 5.',
+    pickerLabel: 'Key',
+    variants: ['Up, then down', 'Alternate up and down'],
+    micNote: ORDER_MIC_NOTE,
+    source: {
+      text: "Based on Donovan Stokes's lesson, which goes from triads in a key to 7th chords.",
+      site: 'No Treble',
+      url: 'https://www.notreble.com/?p=26172',
+    },
+  },
+  {
+    id: 'approach-chord',
+    name: 'Approach Every Chord Note',
+    howTo:
+      'Lead into each note of a 7 chord from just outside it, going up the chord and back down. From below is always one fret. From above uses the next note of the scale.',
+    pickerLabel: 'Root',
+    variants: ['From below', 'From above', 'From both sides'],
+    micNote: ORDER_MIC_NOTE,
+    source: {
+      text: "Victor Brodén's approach note exercise.",
+      site: 'Premier Guitar',
+      url: 'https://www.premierguitar.com/articles/24996-on-bass-its-all-in-the-approach',
+    },
+  },
+  {
+    id: 'approach-roots',
+    name: 'Lead Into the Root',
+    howTo:
+      'Follow a 1-6-2-5-1. Before each chord, play the note one fret away from its root, then play the triad. The clash resolves as soon as you land on the root.',
+    pickerLabel: 'Key',
+    variants: ['From one fret below', 'From one fret above'],
+    micNote: APPROACH_MIC_NOTE,
+    source: {
+      text: "Puts Victor Brodén's approach notes into a chord progression.",
+      site: 'Premier Guitar',
+      url: 'https://www.premierguitar.com/articles/24996-on-bass-its-all-in-the-approach',
+    },
+  },
+  {
+    id: 'walking-line',
+    name: 'Walk Through the Changes',
+    howTo:
+      'Play four even notes per chord: the root, two more chord notes, then a note one fret away from the next root. The line climbs through one chord and comes down through the next. Try it with the beat at the bottom of the page.',
+    pickerLabel: 'Key',
+    variants: ['2-5-1', '1-6-2-5'],
+    micNote: TIMING_MIC_NOTE,
+    source: {
+      text: "Uses the roots, fifths and approach notes from Ryan Madora's walking line lesson.",
+      site: 'No Treble',
+      url: 'https://www.notreble.com/?p=93395',
+    },
+  },
+  {
     id: 'hear-find',
     isEar: true,
     name: 'Hear It, Find It',
@@ -248,6 +326,10 @@ export const EXERCISE_GROUPS: { name: string; ids: ExerciseId[] }[] = [
       'cycle',
       'name-chord-note',
     ],
+  },
+  {
+    name: '7th chords and bass lines',
+    ids: ['walk-seventh', 'climb-sevenths', 'approach-chord', 'approach-roots', 'walking-line'],
   },
 ];
 

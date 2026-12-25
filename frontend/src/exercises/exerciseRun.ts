@@ -103,7 +103,7 @@ export function runReducer(run: ExerciseRun, action: RunAction): ExerciseRun {
     spoiled: false,
     revealed: false,
     awaitingSound: run.steps[run.index + 1]?.sound !== undefined,
-    feedback: { correct: true, text: step.rightText },
+    feedback: { correct: true, text: `Yes, ${step.fact}` },
     foundCells: [...run.foundCells, cell ?? step.cell],
     wrongCell: null,
   };

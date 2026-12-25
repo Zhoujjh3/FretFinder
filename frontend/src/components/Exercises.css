@@ -75,13 +75,16 @@
   color: var(--text-muted);
 }
 
-.exercises__picker label {
+.exercises__picker label,
+.exercises__speed {
   display: flex;
   align-items: center;
   gap: 8px;
+  color: var(--text-muted);
 }
 
-.exercises__picker select {
+.exercises__picker select,
+.exercises__speed select {
   background: var(--surface-raised);
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -91,7 +94,8 @@
   font-size: 1rem;
 }
 
-.exercises__picker select:focus-visible {
+.exercises__picker select:focus-visible,
+.exercises__speed select:focus-visible {
   outline: none;
   border-color: var(--accent);
 }

@@ -9,6 +9,7 @@ import { runReducer, startRun } from '../exercises/exerciseRun';
 import type { ExerciseRun } from '../exercises/exerciseRun';
 import { KEY_NAMES } from '../exercises/keys';
 import { markersFor } from '../exercises/markers';
+import { useWalkthrough, WALKTHROUGH_SPEEDS } from '../exercises/useWalkthrough';
 import type { Fretboard as FretboardData, FretCell } from '../types';
 import './Round.css';
 import './GameSummary.css';
@@ -34,19 +35,29 @@ function promptFor(run: ExerciseRun): string {
   return run.index === 0 ? 'Press "Hear it" to start' : 'Listen for the next one…';
 }
 
+/** Names the note being played, e.g. "E is the 3rd of C major." */
+function walkthroughText({ steps, index, revealed }: ExerciseRun): string {
+  const { fact } = steps[index];
+  return revealed ? fact[0].toUpperCase() + fact.slice(1) : '';
+}
+
 export default function Exercises({ fretboard, fretCount, showStringLabels }: ExercisesProps) {
   const [run, dispatch] = useReducer(runReducer, null, () => startRun('every-string', fretboard, 0));
   const [showGuide, setShowGuide] = useState(true);
   const sound = useBassSound();
+  const walkthrough = useWalkthrough(sound);
   const introRef = useRef<HTMLDivElement>(null);
 
   const exercise = exerciseById(run.id);
   const step = run.steps[run.index];
   const isDone = !step;
+  // The walkthrough leaves the player's own run as it was.
+  const shownRun = walkthrough.shownRun ?? run;
+  const isWalkthrough = walkthrough.shownRun !== null;
   const nextInCycle = (run.pitchClass + CYCLE_SEMITONES) % 12;
 
   function restart(id: ExerciseId, pitchClass: number, variant = 0) {
-    sound.stop();
+    walkthrough.stop();
     dispatch({ type: 'restart', run: startRun(id, fretboard, pitchClass, variant) });
   }
 
@@ -59,6 +70,11 @@ export default function Exercises({ fretboard, fretCount, showStringLabels }: Ex
     restart(id, run.pitchClass);
     // The list is tall, so bring the fretboard into view.
     introRef.current?.scrollIntoView({ block: 'start' });
+  }
+
+  function startWalkthrough() {
+    // Built afresh, so exercises with random notes don't give away the answers.
+    walkthrough.start(startRun(run.id, fretboard, run.pitchClass, run.variant));
   }
 
   /** Plays the notes to find: this step's, or the ones it follows on from. */
@@ -77,11 +93,11 @@ export default function Exercises({ fretboard, fretCount, showStringLabels }: Ex
 
   // After a right answer, the next sound plays by itself.
   useEffect(() => {
-    if (!run.awaitingSound || run.index === 0 || isDone) return;
+    if (!run.awaitingSound || run.index === 0 || isDone || isWalkthrough) return;
     const timeout = setTimeout(playPrompt, NEXT_SOUND_DELAY_MS);
     return () => clearTimeout(timeout);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [run.awaitingSound, run.index, run.steps]);
+  }, [run.awaitingSound, run.index, run.steps, isWalkthrough]);
 
   function handleCellClick(cell: FretCell) {
     if (run.awaitingSound) return;
@@ -166,32 +182,60 @@ export default function Exercises({ fretboard, fretCount, showStringLabels }: Ex
 
       <div className="round__header">
         <span>
-          {isDone ? 'Finished' : `Note ${run.index + 1} / ${run.steps.length}`}
+          {isDone && !isWalkthrough
+            ? 'Finished'
+            : `Note ${shownRun.index + 1} / ${shownRun.steps.length}`}
         </span>
-        <span>Right first time: {run.firstTries}</span>
+        <span>{isWalkthrough ? 'Walkthrough' : `Right first time: ${run.firstTries}`}</span>
       </div>
 
-      <p className="round__prompt exercises__prompt">{promptFor(run)}</p>
+      <p className="round__prompt exercises__prompt">{promptFor(shownRun)}</p>
       <p
         className={`round__feedback exercises__feedback round__feedback--${
-          run.feedback?.correct ? 'correct' : 'incorrect'
+          isWalkthrough || run.feedback?.correct ? 'correct' : 'incorrect'
         }`}
         role="status"
       >
-        {run.feedback?.text}
+        {isWalkthrough ? walkthroughText(shownRun) : run.feedback?.text}
       </p>
 
       <Fretboard
         fretboard={fretboard}
         fretCount={fretCount}
-        markers={markersFor(run, showGuide)}
-        interactive={!isDone}
+        markers={markersFor(shownRun, showGuide || isWalkthrough)}
+        interactive={!isDone && !isWalkthrough}
         onCellClick={handleCellClick}
         showStringLabels={showStringLabels}
       />
 
       <div className="exercises__actions">
-        {isDone ? (
+        {isWalkthrough ? (
+          <>
+            <button type="button" className="round__button" onClick={walkthrough.togglePause}>
+              {walkthrough.paused ? 'Resume' : 'Pause'}
+            </button>
+            <button
+              type="button"
+              className="round__button round__button--ghost"
+              onClick={walkthrough.stop}
+            >
+              Stop
+            </button>
+            <label className="exercises__speed">
+              Speed
+              <select
+                value={walkthrough.bpm}
+                onChange={(e) => walkthrough.setBpm(Number(e.target.value))}
+              >
+                {WALKTHROUGH_SPEEDS.map(({ name, bpm }) => (
+                  <option key={bpm} value={bpm}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </>
+        ) : isDone ? (
           <>
             <button
               type="button"
@@ -227,19 +271,30 @@ export default function Exercises({ fretboard, fretCount, showStringLabels }: Ex
             </button>
           </>
         )}
-        <label className="bass-input__toggle">
-          <input
-            type="checkbox"
-            checked={showGuide}
-            onChange={(e) => setShowGuide(e.target.checked)}
-          />
-          Show the guide
-        </label>
+        {!isWalkthrough && (
+          <>
+            <button
+              type="button"
+              className="round__button round__button--ghost"
+              onClick={startWalkthrough}
+            >
+              Walk me through it
+            </button>
+            <label className="bass-input__toggle">
+              <input
+                type="checkbox"
+                checked={showGuide}
+                onChange={(e) => setShowGuide(e.target.checked)}
+              />
+              Show the guide
+            </label>
+          </>
+        )}
       </div>
 
       <BassInput
         roundKey={run.steps}
-        paused={sound.playing}
+        paused={sound.playing || isWalkthrough}
         onNotePlayed={(midi) => dispatch({ type: 'answer', midi })}
       />
 

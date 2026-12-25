@@ -13,7 +13,7 @@ Live at https://frets.moostin.com.
 
 ## Exercises
 
-The Exercises tab has 15 guided drills. The fretboard shows where to play next, and you can hide the guide to work it out yourself. Most run in any key.
+The Exercises tab has 20 guided drills. The fretboard shows where to play next, and you can hide the guide to work it out yourself. "Walk me through it" plays the whole exercise while the fretboard follows along. Most run in any key.
 
 - **Know the neck**
   - One Note, Every String: play the same note on all four strings.
@@ -34,6 +34,12 @@ The Exercises tab has 15 guided drills. The fretboard shows where to play next, 
   - Top-Down Triads: play each triad in the key from its octave down.
   - Around the Cycle: play the same type of triad from all twelve roots, in 4ths.
   - Name That Chord Note: "Eb minor: play the 3rd".
+- **7th chords and bass lines**
+  - Walk the 7th Chord: four types of 7th chord from one root.
+  - 7th Chords in the Key: play the 7th chord on each step of the major scale.
+  - Approach Every Chord Note: lead into each note from just below, just above or both.
+  - Lead Into the Root: follow 1-6-2-5-1, starting each chord one fret away from its root.
+  - Walk Through the Changes: a four-notes-a-bar walking line over 2-5-1 or 1-6-2-5.
 
 Exercises based on someone else's lesson link to it on the page. The definitions are in `frontend/src/exercises/`.
 

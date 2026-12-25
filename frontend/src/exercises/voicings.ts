@@ -23,6 +23,17 @@ export function cellsAt(fretboard: Fretboard, midi: number): FretCell[] {
   return fretboard.flat().filter((cell) => cell.midi === midi);
 }
 
+/** The closest fret to `from` that sounds `semitones` away, if there is one. */
+export function nearbyCell(
+  fretboard: Fretboard,
+  from: FretCell,
+  semitones: number,
+): FretCell | undefined {
+  const distance = (cell: FretCell) =>
+    Math.abs(cell.fret - from.fret) + Math.abs(cell.row - from.row);
+  return cellsAt(fretboard, from.midi + semitones).sort((a, b) => distance(a) - distance(b))[0];
+}
+
 /** The lowest root on the E or A string that is at least `minFret`. */
 export function lowRoot(fretboard: Fretboard, pitchClass: number, minFret = 1): FretCell {
   return [fretboard[E_ROW], fretboard[A_ROW]]
