@@ -1,22 +1,44 @@
-.exercises__cards {
+.exercises__groups {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
+  gap: 16px 32px;
   width: 100%;
 }
 
-.exercises__card {
-  padding: 14px 18px;
+.exercises__group h2 {
+  margin-bottom: 8px;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  font-weight: 600;
 }
 
-.exercises__card h2 {
-  font-size: 1.05rem;
-  margin-bottom: 2px;
+.exercises__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
-.exercises__card[aria-pressed='true'] {
+.exercises__choice {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  padding: 9px 14px;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.exercises__choice:hover,
+.exercises__choice:focus-visible {
   border-color: var(--accent);
+  outline: none;
+}
+
+.exercises__choice[aria-pressed='true'] {
   background: var(--surface-raised);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
 }
 
 .exercises__intro {
@@ -26,29 +48,74 @@
   justify-content: space-between;
   gap: 12px 32px;
   width: 100%;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
 }
 
-.exercises__intro p {
+.exercises__how-to {
   flex: 1 1 420px;
   max-width: 65ch;
+}
+
+.exercises__how-to h2 {
+  margin-bottom: 4px;
+  font-size: 1.25rem;
+}
+
+.exercises__how-to p {
   margin: 0;
   line-height: 1.5;
 }
 
+.exercises__how-to p + p {
+  margin-top: 8px;
+}
+
+.exercises__terms {
+  flex-basis: 100%;
+}
+
+.exercises__terms summary {
+  width: fit-content;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.exercises__terms dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
+  gap: 10px 32px;
+  margin: 10px 0 0;
+  line-height: 1.5;
+}
+
+.exercises__terms dt {
+  font-weight: 600;
+}
+
+.exercises__terms dd {
+  margin: 0;
+  color: var(--text-muted);
+}
+
 .exercises__picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+}
+
+.exercises__picker label,
+.exercises__speed {
   display: flex;
   align-items: center;
   gap: 8px;
   color: var(--text-muted);
 }
 
-.exercises__picker label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.exercises__picker select {
+.exercises__picker select,
+.exercises__speed select {
   background: var(--surface-raised);
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -58,7 +125,8 @@
   font-size: 1rem;
 }
 
-.exercises__picker select:focus-visible {
+.exercises__picker select:focus-visible,
+.exercises__speed select:focus-visible {
   outline: none;
   border-color: var(--accent);
 }

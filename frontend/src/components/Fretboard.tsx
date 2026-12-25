@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { SINGLE_INLAY_FRETS, DOUBLE_INLAY_FRETS } from '../data/fretboard';
 import type { Fretboard as FretboardData, FretCell, Marker } from '../types';
 import './Fretboard.css';
@@ -46,8 +46,20 @@ export default function Fretboard({
     [fretCount],
   );
 
+  // On a narrow screen, scroll sideways to keep the next note in view.
+  const boardRef = useRef<HTMLDivElement>(null);
+  const nextCol = markers.find(({ state }) => state === 'next')?.col;
+  useEffect(() => {
+    const board = boardRef.current;
+    const cell = board?.querySelector('.marker--next')?.closest('button');
+    if (!board || !cell) return;
+    const offset = cell.getBoundingClientRect().left - board.getBoundingClientRect().left;
+    board.scrollLeft += offset - (board.clientWidth - cell.clientWidth) / 2;
+  }, [nextCol]);
+
   return (
     <div
+      ref={boardRef}
       className="fretboard"
       style={{ gridTemplateColumns: `56px 64px repeat(${fretCount}, minmax(44px, 1fr))` }}
     >

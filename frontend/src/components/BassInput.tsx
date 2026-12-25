@@ -69,7 +69,7 @@ export default function BassInput({
             {status === 'starting' ? (
               'Waiting for the microphone…'
             ) : paused ? (
-              'Not listening while the sound plays'
+              'Not listening right now'
             ) : (
               <>
                 <span>
